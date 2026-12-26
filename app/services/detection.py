@@ -1,3 +1,29 @@
+from pathlib import Path
+from functools import lru_cache
+import time
+
+from PIL import Image
+from ultralytics import YOLO
+
+
+@lru_cache(maxsize=2)
+def load_model(model_name="yolov8n"):
+
+    if model_name not in {"yolov8n", "yolov8s"}:
+        raise ValueError("Invalid model name.")
+
+    weights_path = Path("weights") / f"{model_name}.pt"
+
+    if weights_path.exists():
+        model_path = str(weights_path)
+    else:
+        model_path = f"{model_name}.pt"
+
+    print(f"[VISION AI] Loading weights: {model_path}", flush=True)
+
+    return YOLO(model_path)
+
+
 def detect_objects(image_path: str, model_name="yolov8n"):
 
     print(f"[VISION AI] Loading model: {model_name}", flush=True)
