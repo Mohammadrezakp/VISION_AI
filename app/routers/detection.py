@@ -1,5 +1,6 @@
 from pathlib import Path
 from uuid import uuid4
+from io import BytesIO
 
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from PIL import Image, UnidentifiedImageError
@@ -181,3 +182,37 @@ async def analyze_robustness(file: UploadFile = File(...)):
     finally:
         if image_path.exists():
             image_path.unlink()
+@router.post("/diagnose-image")
+async def diagnose_image(file: UploadFile = File(...)):
+    print("[DIAGNOSE] Request received", flush=True)
+
+    try:
+        content = await file.read()
+
+        print(
+            f"[DIAGNOSE] Received {len(content)} bytes",
+            flush=True
+        )
+
+        with Image.open(BytesIO(content)) as image:
+            image.load()
+
+            result = {
+                "format": image.format,
+                "mode": image.mode,
+                "width": image.width,
+                "height": image.height,
+                "status": "image_read_successfully"
+            }
+
+        print("[DIAGNOSE] Image read successfully", flush=True)
+
+        return result
+
+    except (UnidentifiedImageError, OSError) as error:
+        print(f"[DIAGNOSE] Image error: {error}", flush=True)
+
+        raise HTTPException(
+            status_code=400,
+            detail="Image could not be opened."
+        )
