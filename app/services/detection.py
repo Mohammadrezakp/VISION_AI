@@ -1,40 +1,18 @@
-from pathlib import Path
-from ultralytics import YOLO
-from PIL import Image
-import time
-
-BASE_DIR = Path(__file__).resolve().parents[2]
-
-WEIGHTS_DIR = BASE_DIR / "weights"
-
-# Available AI models
-MODELS = {
-    "yolov8n": None,
-    "yolov8s": None
-}
-
-
-def load_model(model_name: str):
-
-    if model_name not in MODELS:
-        raise ValueError(f"Unknown model: {model_name}")
-
-    if MODELS[model_name] is None:
-
-        model_path = WEIGHTS_DIR / f"{model_name}.pt"
-
-        MODELS[model_name] = YOLO(str(model_path))
-
-    return MODELS[model_name]
-
-
 def detect_objects(image_path: str, model_name="yolov8n"):
+
+    print(f"[VISION AI] Loading model: {model_name}", flush=True)
 
     model = load_model(model_name)
 
+    print("[VISION AI] Model loaded successfully", flush=True)
+
     image = Image.open(image_path).convert("RGB")
 
+    print(f"[VISION AI] Image loaded: {image.size}", flush=True)
+
     start_time = time.perf_counter()
+
+    print("[VISION AI] Starting inference on CPU", flush=True)
 
     results = model.predict(
         source=image,
@@ -45,10 +23,14 @@ def detect_objects(image_path: str, model_name="yolov8n"):
 
     inference_time = (time.perf_counter() - start_time) * 1000
 
+    print(
+        f"[VISION AI] Inference completed in {inference_time:.2f} ms",
+        flush=True
+    )
+
     detections = []
 
     for result in results:
-
         for box in result.boxes:
 
             class_id = int(box.cls[0])
@@ -66,6 +48,11 @@ def detect_objects(image_path: str, model_name="yolov8n"):
             })
 
     image.close()
+
+    print(
+        f"[VISION AI] Detection completed: {len(detections)} objects",
+        flush=True
+    )
 
     return {
         "model": model_name.upper(),
