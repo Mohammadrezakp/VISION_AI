@@ -1,3 +1,4 @@
+import sys
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -9,6 +10,7 @@ app = FastAPI(
     description="Intelligent Object Detection & Image Analysis",
     version="1.0.0"
 )
+print(f"[VISION AI] Python runtime version: {sys.version}", flush=True)
 
 # API Routes
 app.include_router(detection_router)
