@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>VISION AI | Intelligent Image Analysis</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <div class="logo">
+            <span>VISION</span> AI
+        </div>
+
+        <nav>
+            <a href="#home" data-en="Home" data-fa="خانه">Home</a>
+            <a href="#analyze" data-en="Analysis" data-fa="تحلیل تصویر">Analysis</a>
+            <a href="#about" data-en="About" data-fa="درباره ما">About</a>
+        </nav>
+
+        <button id="languageBtn" class="language-btn">
+            فارسی
+        </button>
+    </header>
+
+    <main>
+
+        <section id="home" class="hero">
+
+            <div class="hero-content">
+
+                <div class="badge">
+                    AI POWERED IMAGE ANALYSIS
+                </div>
+
+                <h1>
+                    Intelligent Object Detection
+                    <span>& Image Analysis</span>
+                </h1>
+
+                <p data-en="Analyze images using advanced YOLO deep learning models and explore intelligent computer vision."
+                   data-fa="تصاویر خود را با استفاده از مدل‌های پیشرفته یادگیری عمیق YOLO تحلیل کنید و دنیای بینایی ماشین را تجربه کنید.">
+                    Analyze images using advanced YOLO deep learning models and explore intelligent computer vision.
+                </p>
+
+                <a href="#analyze" class="primary-btn"
+                   data-en="Start Analysis"
+                   data-fa="شروع تحلیل تصویر">
+                    Start Analysis
+                </a>
+
+            </div>
+
+        </section>
+
+
+        <section id="analyze" class="analysis-section">
+
+            <div class="section-title">
+
+                <span class="section-label">
+                    COMPUTER VISION
+                </span>
+
+                <h2 data-en="Image Analysis" data-fa="تحلیل تصویر">
+                    Image Analysis
+                </h2>
+
+                <p data-en="Upload an image and select your AI model."
+                   data-fa="یک تصویر بارگذاری کنید و مدل هوش مصنوعی موردنظر خود را انتخاب کنید.">
+                    Upload an image and select your AI model.
+                </p>
+
+            </div>
+
+
+            <div class="analysis-card">
+
+                <div class="upload-box" id="uploadBox">
+
+                    <div class="upload-icon">↑</div>
+
+                    <h3 data-en="Upload Your Image"
+                        data-fa="تصویر خود را بارگذاری کنید">
+                        Upload Your Image
+                    </h3>
+
+                    <p data-en="Drag and drop your image here or browse files."
+                       data-fa="تصویر خود را اینجا بکشید یا از فایل‌ها انتخاب کنید.">
+                        Drag and drop your image here or browse files.
+                    </p>
+
+                    <input type="file" id="imageInput"
+                           accept="image/png,image/jpeg"
+                           hidden>
+
+                    <button class="upload-btn" id="browseBtn"
+                            data-en="Browse Image"
+                            data-fa="انتخاب تصویر">
+                        Browse Image
+                    </button>
+
+                    <div id="fileName"></div>
+
+                    <img id="imagePreview" alt="Image Preview">
+<canvas id="detectionCanvas" style="display: none;"></canvas>
+<div id="resultsPanel" class="results-panel" style="display: none;">
+
+    <h3 data-en="Detection Results"
+        data-fa="نتایج تشخیص">
+        Detection Results
+    </h3>
+
+    <div class="results-summary">
+
+        <div class="result-card">
+            <span data-en="Detected Objects"
+                  data-fa="تعداد اشیای شناسایی‌شده">
+                Detected Objects
+            </span>
+            <strong id="totalObjects">0</strong>
+        </div>
+
+        <div class="result-card">
+            <span data-en="AI Model"
+                  data-fa="مدل هوش مصنوعی">
+                AI Model
+            </span>
+            <strong id="usedModel">YOLOv8n</strong>
+        </div>
+
+    </div>
+
+    <div id="detectionList"></div>
+
+<div class="class-statistics">
+
+    <h4 data-en="Class Statistics"
+        data-fa="آمار اشیای شناسایی‌شده">
+        Class Statistics
+    </h4>
+
+    <div id="classStats"></div>
+
+</div>
+</div>
+
+                </div>
+
+<div id="robustnessResults" class="results-panel" style="display: none;">
+
+    <h3 data-en="Image Robustness Analysis"
+        data-fa="تحلیل مقاومت تصویر">
+        Image Robustness Analysis
+    </h3>
+
+    <div class="results-summary">
+
+        <div class="result-card">
+            <span data-en="YOLOv8n"
+                  data-fa="مدل YOLOv8n">YOLOv8n</span>
+            <strong id="robustnessN">-</strong>
+        </div>
+
+        <div class="result-card">
+            <span data-en="YOLOv8s"
+                  data-fa="مدل YOLOv8s">YOLOv8s</span>
+            <strong id="robustnessS">-</strong>
+        </div>
+
+    </div>
+
+    <div id="robustnessTable"></div>
+
+    <div class="chart-container">
+        <canvas id="robustnessChart"></canvas>
+    </div>
+
+</div>
+
+                <div class="model-selection">
+
+                    <h3 data-en="Select AI Model"
+                        data-fa="انتخاب مدل هوش مصنوعی">
+                        Select AI Model
+                    </h3>
+
+                    <div class="model-options">
+
+                        <label class="model-option">
+                            <input type="radio" name="model"
+                                   value="yolov8n" checked>
+
+                            <div>
+                                <strong>YOLOv8n</strong>
+                                <small>Fast & Lightweight</small>
+                            </div>
+                        </label>
+
+
+                        <label class="model-option">
+                            <input type="radio" name="model"
+                                   value="yolov8s">
+
+                            <div>
+                                <strong>YOLOv8s</strong>
+                                <small>Higher Accuracy</small>
+                            </div>
+                        </label>
+
+                    </div>
+
+                </div>
+
+
+                <button id="analyzeBtn" class="analyze-btn"
+                        data-en="Analyze Image"
+                        data-fa="تحلیل تصویر">
+                    Analyze Image
+                </button>
+
+                <button id="compareBtn"
+                        class="compare-btn"
+                        type="button"
+                        data-en="Compare Models"
+                        data-fa="مقایسه مدل‌ها">
+                    Compare Models
+                </button>                
+                <button id="robustnessBtn"
+                        class="compare-btn"
+                        type="button"
+                        data-en="Robustness Analysis"
+                        data-fa="تحلیل مقاومت تصویر">
+                    Robustness Analysis
+                </button>
+
+
+
+                <button id="clearBtn"
+                        class="clear-btn"
+                        type="button"
+                        data-en="Clear Results"
+                        data-fa="پاک کردن نتایج">
+                      Clear Results
+                </button>
+                <p id="statusMessage"></p>
+
+            </div>
+
+        </section>
+
+
+        <section id="about" class="about-section">
+
+            <div class="section-title">
+
+                <span class="section-label">
+                    ABOUT THE PROJECT
+                </span>
+
+                <h2 data-en="About VISION AI"
+                    data-fa="درباره VISION AI">
+                    About VISION AI
+                </h2>
+
+                <p data-en="An intelligent computer vision project focused on object detection and image quality analysis."
+                   data-fa="یک پروژه هوشمند بینایی ماشین با تمرکز بر تشخیص اشیا و تحلیل کیفیت تصاویر.">
+                    An intelligent computer vision project focused on object detection and image quality analysis.
+                </p>
+
+            </div>
+
+
+            <div class="team-card">
+
+                <h3>VISION AI</h3>
+
+                <p>Arak University of Technology</p>
+
+                <div class="team-members">
+
+                    <div>
+                        <strong>Mohammadreza Karampour</strong>
+                        <span>Developer & Researcher</span>
+                    </div>
+
+                    <div>
+                        <strong>Nazanin Ashoori</strong>
+                        <span>Developer & Researcher</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <footer>
+        <p>© 2026 VISION AI | Arak University of Technology</p>
+        <p>Intelligent Object Detection & Image Analysis</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/static/js/main.js"></script>
+
+</body>
+</html>

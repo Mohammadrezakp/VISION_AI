@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Model weights
+weights/*.pt
+
+# Uploaded images and generated files
+uploads/*
+!uploads/.gitkeep
+
+# Backup files
+*.backup
+*.bak
+
+# IDE
+.vscode/
+.idea/
+
+# System files
+.DS_Store
+Thumbs.db
