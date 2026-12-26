@@ -61,7 +61,16 @@ Install dependencies:
 
     pip install -r requirements.txt
 
-Place yolov8n.pt and yolov8s.pt in the weights/ directory.
+Download the official YOLOv8 model weights:
+
+    mkdir -p weights
+    wget https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt -P weights/
+    wget https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8s.pt -P weights/
+
+The weights/ directory should contain:
+
+    weights/yolov8n.pt
+    weights/yolov8s.pt
 
 Run the application:
 
