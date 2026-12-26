@@ -90,3 +90,5 @@ API documentation:
 - Robustness experiments evaluate model behavior under selected image transformations.
 - Confidence scores should not be interpreted as detection accuracy.
 - Results depend on the input image and execution environment.
+- Tested versions of the main dependencies are listed in requirements-lock.txt.
+- PyTorch and Torchvision installation may require hardware-specific configuration.
