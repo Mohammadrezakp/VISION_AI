@@ -21,7 +21,7 @@ async def analyze_image(
     file: UploadFile = File(...),
     model_name: str = Form("yolov8n")
 ):
-
+    print("[VISION AI API] Analyze request received", flush=True)
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(
             status_code=400,
