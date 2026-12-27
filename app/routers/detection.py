@@ -12,9 +12,40 @@ router = APIRouter(prefix="/api/detection", tags=["Object Detection"])
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-ALLOWED_TYPES = {"image/jpeg", "image/png"}
+MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG"}
 
 AVAILABLE_MODELS = {"yolov8n", "yolov8s"}
+
+
+def _validate_image_upload(content: bytes) -> str:
+    """Validate uploaded image bytes by content (not MIME type alone)."""
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    if len(content) > MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Image is too large. Maximum allowed size is 10 MB.",
+        )
+
+    try:
+        with Image.open(BytesIO(content)) as image:
+            image_format = (image.format or "").upper()
+            image.verify()
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid image file. Please upload a valid JPG or PNG image.",
+        )
+
+    if image_format not in ALLOWED_IMAGE_FORMATS:
+        raise HTTPException(
+            status_code=400,
+            detail="Only JPG and PNG images are supported.",
+        )
+
+    return image_format
 
 
 @router.post("/analyze")
@@ -23,34 +54,21 @@ async def analyze_image(
     model_name: str = Form("yolov8n")
 ):
     print("[VISION AI API] Analyze request received", flush=True)
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Only JPG and PNG images are supported."
-        )
-
     if model_name not in AVAILABLE_MODELS:
         raise HTTPException(
             status_code=400,
             detail="Invalid model selection."
         )
 
-    filename = f"{uuid4().hex}.jpg"
-    image_path = UPLOAD_DIR / filename
+    image_path = None
 
     try:
         content = await file.read()
-
-        if not content:
-            raise HTTPException(
-                status_code=400,
-                detail="Empty image."
-            )
+        image_format = _validate_image_upload(content)
+        extension = ".jpg" if image_format == "JPEG" else ".png"
+        image_path = UPLOAD_DIR / f"{uuid4().hex}{extension}"
 
         image_path.write_bytes(content)
-
-        with Image.open(image_path) as image:
-            image.verify()
 
         result = detect_objects(
             str(image_path),
@@ -63,10 +81,13 @@ async def analyze_image(
             "result": result
         }
 
+    except HTTPException:
+        raise
+
     except (UnidentifiedImageError, OSError):
         raise HTTPException(
             status_code=400,
-            detail="Invalid image file."
+            detail="Invalid image file. Please upload a valid JPG or PNG image."
         )
 
     except ValueError as error:
@@ -75,34 +96,28 @@ async def analyze_image(
             detail=str(error)
         )
 
+    except Exception as error:
+        print(f"[VISION AI API] Analyze error: {error}", flush=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Image analysis failed on the server. Please try again."
+        )
+
     finally:
-        if image_path.exists():
+        if image_path and image_path.exists():
             image_path.unlink()
 @router.post("/compare")
 async def compare_models(file: UploadFile = File(...)):
 
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Only JPG and PNG images are supported."
-        )
-
-    filename = f"{uuid4().hex}.jpg"
-    image_path = UPLOAD_DIR / filename
+    image_path = None
 
     try:
         content = await file.read()
-
-        if not content:
-            raise HTTPException(
-                status_code=400,
-                detail="Empty image."
-            )
+        image_format = _validate_image_upload(content)
+        extension = ".jpg" if image_format == "JPEG" else ".png"
+        image_path = UPLOAD_DIR / f"{uuid4().hex}{extension}"
 
         image_path.write_bytes(content)
-
-        with Image.open(image_path) as image:
-            image.verify()
 
         results = {}
 
@@ -118,10 +133,13 @@ async def compare_models(file: UploadFile = File(...)):
             "comparison": results
         }
 
+    except HTTPException:
+        raise
+
     except (UnidentifiedImageError, OSError):
         raise HTTPException(
             status_code=400,
-            detail="Invalid image file."
+            detail="Invalid image file. Please upload a valid JPG or PNG image."
         )
 
     except ValueError as error:
@@ -130,34 +148,28 @@ async def compare_models(file: UploadFile = File(...)):
             detail=str(error)
         )
 
+    except Exception as error:
+        print(f"[VISION AI API] Compare error: {error}", flush=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Model comparison failed on the server. Please try again."
+        )
+
     finally:
-        if image_path.exists():
+        if image_path and image_path.exists():
             image_path.unlink()
 @router.post("/robustness")
 async def analyze_robustness(file: UploadFile = File(...)):
 
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail="Only JPG and PNG images are supported."
-        )
-
-    filename = f"{uuid4().hex}.jpg"
-    image_path = UPLOAD_DIR / filename
+    image_path = None
 
     try:
         content = await file.read()
-
-        if not content:
-            raise HTTPException(
-                status_code=400,
-                detail="Empty image."
-            )
+        image_format = _validate_image_upload(content)
+        extension = ".jpg" if image_format == "JPEG" else ".png"
+        image_path = UPLOAD_DIR / f"{uuid4().hex}{extension}"
 
         image_path.write_bytes(content)
-
-        with Image.open(image_path) as image:
-            image.verify()
 
         result = run_robustness_experiment(str(image_path))
 
@@ -167,10 +179,13 @@ async def analyze_robustness(file: UploadFile = File(...)):
             "experiments": result["experiments"]
         }
 
+    except HTTPException:
+        raise
+
     except (UnidentifiedImageError, OSError):
         raise HTTPException(
             status_code=400,
-            detail="Invalid image file."
+            detail="Invalid image file. Please upload a valid JPG or PNG image."
         )
 
     except ValueError as error:
@@ -179,8 +194,15 @@ async def analyze_robustness(file: UploadFile = File(...)):
             detail=str(error)
         )
 
+    except Exception as error:
+        print(f"[VISION AI API] Robustness error: {error}", flush=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Robustness analysis failed on the server. Please try again."
+        )
+
     finally:
-        if image_path.exists():
+        if image_path and image_path.exists():
             image_path.unlink()
 @router.post("/diagnose-image")
 async def diagnose_image(file: UploadFile = File(...)):

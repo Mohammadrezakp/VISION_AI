@@ -25,6 +25,79 @@ const detectionCanvas = document.getElementById("detectionCanvas");
 
 let currentLanguage = "en";
 let selectedImage = null;
+// IMAGE COMPRESSION
+// Preserves dimensions. Avoids unnecessary quality loss.
+// Returns the original file when it is already reasonably sized (keeps PNG transparency).
+// Only recompresses oversized images using high JPEG quality.
+
+async function compressImage(file) {
+
+    const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024;
+
+    if (file.size <= MAX_UPLOAD_BYTES) {
+        return file;
+    }
+
+    const image = new Image();
+    const imageURL = URL.createObjectURL(file);
+
+    try {
+
+        await new Promise((resolve, reject) => {
+
+            image.onload = resolve;
+            image.onerror = () => reject(new Error("Could not read the selected image."));
+            image.src = imageURL;
+
+        });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+
+        const qualities = [0.92, 0.85, 0.8, 0.72, 0.64, 0.6];
+        let selectedBlob = null;
+
+        for (const quality of qualities) {
+
+            const blob = await new Promise(resolve => {
+                canvas.toBlob(resolve, "image/jpeg", quality);
+            });
+
+            if (!blob) {
+                throw new Error("Image compression failed.");
+            }
+
+            selectedBlob = blob;
+
+            if (blob.size <= MAX_UPLOAD_BYTES) {
+                break;
+            }
+
+        }
+
+        const compressedFile = new File(
+            [selectedBlob],
+            "vision_ai_upload.jpg",
+            { type: "image/jpeg" }
+        );
+
+        console.log("Original size:", file.size);
+        console.log("Compressed size:", compressedFile.size);
+        console.log("Image dimensions preserved:", canvas.width, "x", canvas.height);
+
+        return compressedFile;
+
+    } finally {
+
+        URL.revokeObjectURL(imageURL);
+
+    }
+
+}
 // DRAW DETECTION BOXES
 
 function drawDetections(image, detections) {
@@ -195,6 +268,43 @@ uploadBox.addEventListener("drop", (event) => {
 });
 
 
+async function readApiResponse(response) {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+        const data = await response.json();
+        return { data, text: "" };
+    }
+
+    const text = await response.text();
+    return { data: null, text };
+}
+
+function getApiErrorMessage(response, payload, fallbackMessage) {
+    const detail = payload?.data?.detail;
+
+    if (typeof detail === "string" && detail.trim()) {
+        return detail;
+    }
+
+    if (Array.isArray(detail) && detail.length > 0) {
+        const messages = detail
+            .map(item => (typeof item?.msg === "string" ? item.msg : null))
+            .filter(Boolean);
+
+        if (messages.length > 0) {
+            return messages.join(", ");
+        }
+    }
+
+    if (typeof payload?.text === "string" && payload.text.trim()) {
+        const compactText = payload.text.replace(/\s+/g, " ").trim().slice(0, 160);
+        return `Server error (${response.status}): ${compactText}`;
+    }
+
+    return `${fallbackMessage} (${response.status})`;
+}
+
 // ANALYZE BUTTON
 
 analyzeBtn.addEventListener("click", async () => {
@@ -218,18 +328,34 @@ analyzeBtn.addEventListener("click", async () => {
 
     try {
 
+        const uploadImage = await compressImage(selectedImage);
+
         const formData = new FormData();
-        formData.append("file", selectedImage);
+        formData.append("file", uploadImage);
+
+        const selectedModel = document.querySelector(
+            'input[name="model"]:checked'
+        ).value;
+
+        formData.append("model_name", selectedModel);
 
         const response = await fetch("/api/detection/analyze", {
             method: "POST",
             body: formData
         });
 
-        const data = await response.json();
+        const payload = await readApiResponse(response);
 
         if (!response.ok) {
-            throw new Error(data.detail || "Analysis failed.");
+            throw new Error(
+                getApiErrorMessage(response, payload, "Analysis failed")
+            );
+        }
+
+        const data = payload.data;
+
+        if (!data || !data.result) {
+            throw new Error("Invalid analysis response from server.");
         }
 
         const result = data.result;
@@ -347,24 +473,30 @@ compareBtn.addEventListener("click", async () => {
 
     try {
 
+        const uploadImage = await compressImage(selectedImage);
+
         const formData = new FormData();
-formData.append("file", selectedImage);
+        formData.append("file", uploadImage);
 
-const selectedModel = document.querySelector(
-    'input[name="model"]:checked'
-).value;
-
-formData.append("model_name", selectedModel);
         const response = await fetch("/api/detection/compare", {
             method: "POST",
             body: formData
         });
 
+        const payload = await readApiResponse(response);
+
         if (!response.ok) {
-            throw new Error("Comparison failed.");
+            throw new Error(
+                getApiErrorMessage(response, payload, "Comparison failed")
+            );
         }
 
-        const data = await response.json();
+        const data = payload.data;
+
+        if (!data || !data.comparison) {
+            throw new Error("Invalid comparison response from server.");
+        }
+
         const comparison = data.comparison;
 
         resultsPanel.style.display = "block";
@@ -538,8 +670,8 @@ new Chart(document.getElementById("confidenceComparisonChart"), {
 
         statusMessage.textContent =
             currentLanguage === "fa"
-                ? "خطا در مقایسه مدل‌ها."
-                : "Error comparing models.";
+                ? `خطا در مقایسه مدل‌ها: ${error.message}`
+                : `Comparison error: ${error.message}`;
 
     } finally {
 
@@ -628,8 +760,6 @@ robustnessBtn.addEventListener("click", async () => {
         return;
     }
 
-    const formData = new FormData();
-    formData.append("file", selectedImage);
 
     robustnessBtn.disabled = true;
     compareBtn.disabled = true;
@@ -641,7 +771,10 @@ robustnessBtn.addEventListener("click", async () => {
             : "Running robustness experiments...";
 
     try {
+        const uploadImage = await compressImage(selectedImage);
 
+        const formData = new FormData();
+        formData.append("file", uploadImage);
         const response = await fetch(
             "/api/detection/robustness",
             {
@@ -650,10 +783,18 @@ robustnessBtn.addEventListener("click", async () => {
             }
         );
 
-        const data = await response.json();
+        const payload = await readApiResponse(response);
 
         if (!response.ok) {
-            throw new Error(data.detail || "Robustness analysis failed.");
+            throw new Error(
+                getApiErrorMessage(response, payload, "Robustness analysis failed")
+            );
+        }
+
+        const data = payload.data;
+
+        if (!data || !data.experiments) {
+            throw new Error("Invalid robustness response from server.");
         }
 
         console.log("Robustness Results:", data.experiments);
@@ -770,8 +911,8 @@ robustnessChartInstance = new Chart(chartCanvas, {
 
         statusMessage.textContent =
             currentLanguage === "fa"
-                ? "خطا در اجرای آزمایش مقاومت تصویر."
-                : "Error running robustness analysis.";
+                ? `خطا در اجرای آزمایش مقاومت تصویر: ${error.message}`
+                : `Robustness analysis error: ${error.message}`;
 
     } finally {
 
