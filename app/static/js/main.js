@@ -305,6 +305,20 @@ function getApiErrorMessage(response, payload, fallbackMessage) {
     return `${fallbackMessage} (${response.status})`;
 }
 
+function logUploadFailureDiagnostics({ endpoint, error, response, originalFile, uploadedFile }) {
+    console.error("[VISION AI] Request or processing error", {
+        endpoint,
+        errorName: error?.name || "UnknownError",
+        errorMessage: error?.message || String(error),
+        httpResponseReceived: response instanceof Response,
+        httpStatus: response?.status ?? null,
+        originalFileSize: originalFile?.size ?? null,
+        originalFileType: originalFile?.type ?? null,
+        uploadedFileSize: uploadedFile?.size ?? null,
+        uploadedFileType: uploadedFile?.type ?? null
+    });
+}
+
 // ANALYZE BUTTON
 
 analyzeBtn.addEventListener("click", async () => {
@@ -326,9 +340,12 @@ analyzeBtn.addEventListener("click", async () => {
 
     resultsPanel.style.display = "none";
 
+    let uploadImage = null;
+    let response = null;
+
     try {
 
-        const uploadImage = await compressImage(selectedImage);
+        uploadImage = await compressImage(selectedImage);
 
         const formData = new FormData();
         formData.append("file", uploadImage);
@@ -339,7 +356,7 @@ analyzeBtn.addEventListener("click", async () => {
 
         formData.append("model_name", selectedModel);
 
-        const response = await fetch("/api/detection/analyze", {
+        response = await fetch("/api/detection/analyze", {
             method: "POST",
             body: formData
         });
@@ -438,6 +455,14 @@ if (oldComparison) {
 
     } catch (error) {
 
+        logUploadFailureDiagnostics({
+            endpoint: "/api/detection/analyze",
+            error,
+            response,
+            originalFile: selectedImage,
+            uploadedFile: uploadImage
+        });
+
         statusMessage.textContent =
             currentLanguage === "fa"
                 ? `خطا در تحلیل تصویر: ${error.message}`
@@ -471,14 +496,17 @@ compareBtn.addEventListener("click", async () => {
             ? "در حال مقایسه دو مدل..."
             : "Comparing both models...";
 
+    let uploadImage = null;
+    let response = null;
+
     try {
 
-        const uploadImage = await compressImage(selectedImage);
+        uploadImage = await compressImage(selectedImage);
 
         const formData = new FormData();
         formData.append("file", uploadImage);
 
-        const response = await fetch("/api/detection/compare", {
+        response = await fetch("/api/detection/compare", {
             method: "POST",
             body: formData
         });
@@ -666,7 +694,13 @@ new Chart(document.getElementById("confidenceComparisonChart"), {
 
     } catch (error) {
 
-        console.error(error);
+        logUploadFailureDiagnostics({
+            endpoint: "/api/detection/compare",
+            error,
+            response,
+            originalFile: selectedImage,
+            uploadedFile: uploadImage
+        });
 
         statusMessage.textContent =
             currentLanguage === "fa"
@@ -770,12 +804,15 @@ robustnessBtn.addEventListener("click", async () => {
             ? "در حال اجرای آزمایش مقاومت تصویر..."
             : "Running robustness experiments...";
 
+    let uploadImage = null;
+    let response = null;
+
     try {
-        const uploadImage = await compressImage(selectedImage);
+        uploadImage = await compressImage(selectedImage);
 
         const formData = new FormData();
         formData.append("file", uploadImage);
-        const response = await fetch(
+        response = await fetch(
             "/api/detection/robustness",
             {
                 method: "POST",
@@ -907,7 +944,13 @@ robustnessChartInstance = new Chart(chartCanvas, {
 
     } catch (error) {
 
-        console.error(error);
+        logUploadFailureDiagnostics({
+            endpoint: "/api/detection/robustness",
+            error,
+            response,
+            originalFile: selectedImage,
+            uploadedFile: uploadImage
+        });
 
         statusMessage.textContent =
             currentLanguage === "fa"
