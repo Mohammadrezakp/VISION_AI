@@ -16,6 +16,7 @@ import uvicorn
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CSS_PATH = PROJECT_ROOT / "app" / "static" / "css" / "style.css"
 JS_PATH = PROJECT_ROOT / "app" / "static" / "js" / "main.js"
+LOGO_PATH = PROJECT_ROOT / "app" / "static" / "images" / "university-logo.png"
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -90,6 +91,23 @@ class StaticAssetsTestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", headers.get("content-type", ""))
         self.assertEqual(body, JS_PATH.read_bytes())
+
+    def test_university_logo_and_navbar_content_served(self):
+        status, headers, body = _http_get(
+            f"{self.base_url}/assets/images/university-logo.png"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("image/png", headers.get("content-type", ""))
+        self.assertEqual(body, LOGO_PATH.read_bytes())
+
+        status, _, body = _http_get(f"{self.base_url}/")
+        self.assertEqual(status, 200)
+        html = body.decode("utf-8")
+        self.assertIn('src="/assets/images/university-logo.png"', html)
+        self.assertIn('data-en="Arak University of Technology"', html)
+        self.assertIn('data-fa="دانشگاه صنعتی اراک"', html)
+        self.assertIn('id="languageBtn"', html)
+        self.assertIn('<span>VISION</span> AI', html)
 
     def test_legacy_static_mount_still_works_locally(self):
         for prefix in ("/static",):
